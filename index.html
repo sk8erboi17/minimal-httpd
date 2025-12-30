@@ -1,88 +1,170 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>John Doe | Product Designer</title>
+<html>
+    <head>  
+        <meta charset="UTF-8"> 
+        <meta name="author" content="Giuseppe Perrotta">
+        <title>sk8erboi17's blog</title>
+        <style>
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }
 
-    <style>
-        body {
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-            line-height: 1.5;
-            color: #222;
-            background-color: #fff;
-            max-width: 700px;
-            margin: 3rem auto;
-            padding: 0 1rem;
-        }
+            html {
+                font-size: 100%;
+                font-family: 'Courier New', Courrier, monospace;
+            }
 
-        h1, h2, h3 {
-            margin: 0;
-            font-weight: 600;
-        }
+            body {
+                line-height: 1.5;
+                background: #f0f0f0;
+                width: 100%;
+                margin: 50px auto;
+                padding: 20px;
+                min-height: 90vh;
+                line-height: 1.5;
+                text-align: center;
+            }
 
-        h1 {
-            font-size: 2rem;
-        }
-        
-        /* The title/role under your name */
-        h1 + p {
-            margin-top: 0.5rem;
-            font-size: 1.1rem;
-            color: #555;
-        }
+            h2 {
+             text-transform: uppercase;
+             letter-spacing: 4px;
+             margin-bottom: 5px; 
+            }
+            
+            ul {
+                list-style: none;
+            }
 
-        h2 {
-            margin-top: 2.5rem;
-            font-size: 1.3rem;
-            border-bottom: 1px solid #eee;
-            padding-bottom: 0.3rem;
-        }
+            a {
+                color: black;
+                text-decoration: none;
+                font-weight: bold;
+                padding: 2px;
+            }
 
-        /* Spacing for project descriptions */
-        h3 + p {
-            margin-top: 0.2rem;
-        }
-        
-        footer {
-            margin-top: 3rem;
-            text-align: center;
-            font-size: 0.9rem;
-            color: #888;
-        }
-    </style>
-</head>
-<body>
+            a:hover {
+                background-color: black;
+                color: white;
+            }
 
-    <header>
-        <h1>John Doe</h1>
-        <p>Product Designer focused on creating clean and user-centric experiences.</p>
-    </header>
+            li {
+                padding-bottom: 20px;  
+                display: block; 
+            }
 
-    <main>
-        <h2>Selected Work</h2>
+            section {
+                width: 80%;           /* same dim of HR */
+                margin: 20px auto;       
+                text-align: left; 
+                display: flow-root;
+            }
+            
+            .hr-content-div {
+                border: none;               /* remove default gray lines */
+                overflow: hidden;           /* no break line */
+            }
 
-        <article>
-            <h3>Project Name One</h3>
-            <p>A short description of the project, the main challenge, and the solution. Focused on user interface design for a mobile banking app.</p>
-        </article>
+            .hr-content-div::before {
+                content: "- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -";
+                letter-spacing: 2px; 
+                font-family: 'Courier New', monospace;
+                color: black;
+                white-space: nowrap;
+            }
 
-        <article>
-            <h3>Project Name Two</h3>
-            <p>Description of the second project. Led the redesign of an e-commerce platform, improving conversion rates by 15%.</p>
-        </article>
-        
-        <article>
-            <h3>Project Name Three</h3>
-            <p>Description of the third project. Created a complete design system for a B2B software company to ensure brand consistency.</p>
-        </article>
+            .title-section {
+                background-color: black;
+                color: white;
+                padding: 5px 15px;
+                margin-right: 20px;
+                text-transform: uppercase;
+                letter-spacing: 4px;
+                font-size: 1.2rem;
+            }
 
-    </main>
+            .left p {
+                padding-top: 5px;
+            }
+            
+            .blog-container {
+                display: inline;
+                gap: 20px;
+                flex-wrap: wrap;
+                justify-content: flex-start;
+                margin: 10px;
+            }
 
-    <footer>
-        <p>CONTACT: your.email@example.com</p>
-    </footer>
+            .content-div {
+                letter-spacing: 2px;
+            }
+            .card-post {
+                border: 1px dashed;
+                margin: 0;
+                outline: 0;
+                padding: 0;
+            }
+            .project-card {
+                border: 2px solid;
+                margin: 2px auto;
+            }
+            .languages {
+                font-size: 1.2em;
+            }
+        </style>
+    </head>
 
-</body>
+    <body>
+        <header>
+            <h1>sk8erboi17's <span style="background: black; color: white"> blog </span> </h1>
+        </header>   
+        <hr class="hr-content-div">
+        <main>        
+        <!--- ABOUT ME SECTION --->
+            <section>
+                <h2 class="title-section"> ABOUT ME </h2>
+                <div class="left">
+                    <p style="font-size: 1.3em"> Giuseppe Perrotta, 22 years old. I like to explore computer science.  </p>
+                </div> 
+            </section>
+        <!--- PROJECTS SECTION --->
+            <section>
+                <h2 class="title-section"> Projects </h2>
+                <ul class="left languages">
+                    <li> 
+                        <b style="font-size: 1.3em;"> <a href="https://github.com/sk8erboi17/c-tools">C-Tools (C)</a> </b> 
+                        <p>This is a collection of <i>data structures</i> and  <i>algorithms</i> for my C-Projects.</p>
+                    </li>
+                         
+                    <li> 
+                        <b style="font-size: 1.3em;"> <a href="https://github.com/sk8erboi17/jsocket">jsocket (Java)</a>  </b> 
+                        <p>A minimal <i>communication protocol</i> written in Java.</p>
+                    </li>
+
+                    <li> 
+                        <b style="font-size: 1.3em;"> <a href="https://github.com/sk8erboi17/defeat-the-zombie">Defeat The Zombie (Python/Java)</a>  </b> 
+                        <p>Multiplayer game written in <i>Pygame</i> for fun.</p>
+                    </li>
+
+                    <li> 
+                        <b style="font-size: 1.3em;"> <a href="https://github.com/sk8erboi17/blogc"> blogc (JavaScript/C)</a> </b> 
+                        <p>The web server where this blog is running :D</p>
+                    </li> 
+                </ul>  
+            </section>
+        <!--- BLOG SECTION --->
+            <section>
+                <h2 class="title-section"> Blog Pub. </h2>
+                <div class="blog-container">
+                    <ul>
+                        {{BLOG_POSTS_PLACEHOLDER}}
+                    </ul>
+                </div>
+            </section>
+        </main>
+        <footer>
+            <hr class="hr-content-div">
+        </footer>
+    </body>
 </html>

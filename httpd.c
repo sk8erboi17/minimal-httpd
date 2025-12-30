@@ -10,12 +10,12 @@
  * We have header fields, there are a series of line folliwing the start line
  * example Host: www.example.com
  *
- * We habe also a body (optional), useful for the post for to send the payload
  * */
 
 #include <netinet/in.h>
 #include <stdio.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <sys/types.h>
@@ -24,11 +24,13 @@
 #include <string.h>
 #include <strings.h>
 #include <ctype.h>
+#include <signal.h>
+#include <dirent.h>
 
 #define LISTENADDR "127.0.0.1" 
-#define MAX_REQUEST_SIZE 2048
+#define MAX_REQUEST_SIZE 4096
 #define MAX_HEADERS 32
-#define MAX_URL_SIZE 1024
+#define MAX_URL_SIZE 2048
 
 /*represents key:value headers*/
 struct sHttpHeader {
@@ -45,6 +47,8 @@ struct sHttpRequest {
  struct sHttpHeader headers[MAX_HEADERS];
  int header_count;
 };
+
+char *post = NULL;
 
 /* return -1 on error, or it returns a socket file descriptor on success */
 int srv_init(int portno){
@@ -74,10 +78,10 @@ int srv_init(int portno){
   return s;
 }
 
-/* read http request
- * Return values:
- *   -1 for fail 
- *    0 for client discconection
+/* Read HTTP Request
+ * It returns values:
+ *    -1 for fail 
+ *     0 for client discconection
  *    >0 number of bytes received on success
  * */
 int read_http_request(int c,char *buffer, int buffer_size) { 
@@ -112,7 +116,7 @@ int parse_http_request(struct sHttpRequest *request, char *buffer) {
   if(body != NULL) request->body = body + 4;
   
   //extract method
-  token = strtok(buffer, " "); //extract the first token METHOD
+  token = strtok(buffer, " ");
   if(token != NULL) {
      strncpy(request->method, token, sizeof(request->method) - 1); //minus 1 , because we need a space for insert \0 at end
      request->method[sizeof(request->method) - 1] = '\0';
@@ -135,35 +139,45 @@ int parse_http_request(struct sHttpRequest *request, char *buffer) {
   token = strtok(NULL, "\r\n");
   if(token != NULL) {
     strncpy(request->version, token, sizeof(request->version) - 1);
-    request->version[sizeof(request->version) - 1] = '0';
+    request->version[sizeof(request->version) - 1] = '\0';
   }  
 
   //extract headers 
-  while((token = strtok(NULL, "\r\n")) != NULL && request->header_count < MAX_HEADERS) {
+  while(request->header_count < MAX_HEADERS && (token = strtok(NULL, "\r\n")) != NULL) {
     /* no more tokens to read */
-    if(strlen(token) == 0) {
-      break;
-    }
+    if(strlen(token) == 0) break;
+    
     char *colon = strchr(token, ':');
+    
     if(colon != NULL) {    
 
-       /* key */
+       /* length key of header*/
        int key_len = colon - token;
-       strncpy(request->headers[request->header_count].key, token, key_len);
+
+       /*max length of security*/
+       int max_key_size = sizeof(request->headers[request->header_count].key) - 1;
+    
+       /*we check if the max size of the key is acceptable in our struct*/
+       if(key_len > max_key_size) key_len = max_key_size;
+        
+       /*copy header key in our struct*/
+       memcpy(request->headers[request->header_count].key, token, key_len);
        request->headers[request->header_count].key[key_len] = '\0'; 
        
-       /*value*/
-       char *value_start = colon + 1;
+       /* value of position of header*/
+       char *header_pos = colon + 1;
+       
        /*read reamining string*/
-       while(value_start && isspace(*value_start)){
-         value_start++;
+       while(header_pos && isspace(*header_pos)){
+         header_pos++;
        }
-       strncpy(request->headers[request->header_count].value, value_start, sizeof(request->headers[0].value) - 1);
-       request->headers[request->header_count].key[sizeof(request->headers[0].key) - 1] = '\0';
-       request->headers[request->header_count].value[sizeof(request->headers[0].value) - 1] = '\0';
-       request->header_count = request->header_count + 1;
+
+      /*copy header value in our struct*/
+      snprintf(request->headers[request->header_count].value, 
+                 sizeof(request->headers[request->header_count].value), 
+                 "%s", header_pos);
+      request->header_count++;
     }
-    token = strtok(NULL, "\r\n");
   }
 
   return 0;
@@ -196,18 +210,49 @@ void send_404(int c) {
      "\r\n"
      "%s",
      strlen(body), body);
-  
-  // send response
+   
   send(c,response_buffer, strlen(response_buffer), 0);
+}
+
+/*This convert the url-coded path to a readble path for searching html files
+ * Example %20 is a space
+ * */
+void url_decode(char *dst, const char *src) {
+    char a, b;
+    while (*src) {
+        if ((*src == '%') &&
+            ((a = src[1]) && (b = src[2])) &&
+            (isxdigit(a) && isxdigit(b))) {
+            if (a >= 'a') a -= 'a' - 'A';
+            if (a >= 'A') a -= ('A' - 10);
+            else a -= '0';
+            if (b >= 'a') b -= 'a' - 'A';
+            if (b >= 'A') b -= ('A' - 10);
+            else b -= '0';
+            *dst++ = 16 * a + b;
+            src += 3;
+        } else if (*src == '+') {
+            *dst++ = ' ';
+            src++;
+        } else {
+            *dst++ = *src++;
+        }
+    }
+    *dst = '\0';
 }
 
 /* verify bytes received and start read_http_request  */
 void cli_conn(int c){
+  /*add a timeout for evict that a proccess could be blocked for a long time*/
+  struct timeval timeout;
+  timeout.tv_sec = 5;
+  timeout.tv_usec = 0;
+  setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, (const char*)&timeout, sizeof(timeout));
   char buffer[MAX_REQUEST_SIZE];
   struct sHttpRequest request;
   
-  /* === REQUEST === */
-  int bytes_received = read_http_request(c, buffer, sizeof(buffer));
+  /* REQUEST */
+  int bytes_received = read_http_request(c, buffer, sizeof(buffer) - 1); /*MINUS -1 for \0*/
 
   if(bytes_received == -1){  
     _exit(1);
@@ -220,9 +265,15 @@ void cli_conn(int c){
   if(parse_result == -1){
     _exit(1);
   } 
+  
   print_http_request(&request);
   
-  /* === RESPONSE  === */ 
+  if(strstr(request.url, "..")) {
+      send_404(c);
+      return;
+  }
+
+  /* RESPONSE */ 
   if(strcmp(request.method, "GET") == 0 && strcmp(request.url, "/") == 0) {
     FILE *fp = fopen("index.html", "rb");
     
@@ -239,8 +290,7 @@ void cli_conn(int c){
     
    /*creating and set content in buffer*/
     char *file_content = malloc(file_size);
-    if(file_content == NULL){
-       //TODO ERROR 505 
+    if(file_content == NULL){ 
        fprintf(stderr, "Not enough memory");
        fclose(fp);
        close(c);
@@ -250,18 +300,93 @@ void cli_conn(int c){
    
    fread(file_content, 1, file_size, fp);
    fclose(fp);
-   char response_header[512];
-   sprintf(response_header,
-      "HTTP/1.1 200 OK\r\n"
-      "Content-Type: text/html\r\n"
-      "Content-Length: %ld\r\n"
-      "\r\n",
-      file_size);
-   send(c, response_header, strlen(response_header), 0);
-   send(c, file_content, file_size,0);
+   //dynamic scan for generate the link list, reading the folder "posts"
+   DIR *dr = opendir("posts");
+   char blog_link[4096] = ""; //buffer for the links
+   if(dr != NULL) {
+        struct dirent *de;
+        while((de = readdir(dr)) != NULL) {
+            // checks if is a html file
+            if(strstr(de->d_name, ".html")) {
+                char temp[1024];
+                snprintf(temp, sizeof(temp), "<li class=\"card-post\"><a href=\"/posts/%s\" target=\"_blank\"># %s</a></li>", de->d_name, de->d_name);
+                strcat(blog_link, temp);
+            }
+        }
+        closedir(dr);
+   }
+   /*Injection of {{BLOG_POSTS_PLACEHOLDER}} WITH THE LINKS*/
+   char *placeholder = "{{BLOG_POSTS_PLACEHOLDER}}";
+   /*Get Bytes Of Placeholder*/
+   char *pos = strstr(file_content, placeholder);
+    if (pos) {
+        /* allocate  new buffer: original file size + dynamic links length + 1 for null terminator */
+        char *final_home = malloc(file_size + strlen(blog_link) + 1);
+        
+        /*Calculate the offset (in bytes) from the start of the file to the placeholder*/
+        int head_len = pos - file_content;
+
+        /*
+         * Copy the static HTML content located BEFORE the placeholder
+         * */
+        memcpy(final_home, file_content, head_len);
+
+        /* 
+         * Inject the dynamic blog links at the placeholder's original position.
+         *  We use pointer arithmetic (final_home + head_len) to target the insertion point 
+         */
+        memcpy(final_home + head_len, blog_link, strlen(blog_link));
+
+        // Append the remaining HTML content located AFTER the placeholder
+        // strcpy is used here as it also handles the trailing null terminator (\0)
+        strcpy(final_home + head_len + strlen(blog_link), pos + strlen(placeholder));   
+       
+       char response_header[512];
+       sprintf(response_header,
+          "HTTP/1.1 200 OK\r\n"
+          "Content-Type: text/html\r\n"
+          "Content-Length: %ld\r\n"
+          "\r\n",
+          (long) strlen(final_home));
+       send(c, response_header, strlen(response_header), 0);
+       send(c, final_home,  strlen(final_home),0);
+       free(final_home);
+   }
+   
    free(file_content);
   
-  } else {
+
+   } else if(strncmp(request.url, "/posts/", 7) == 0) {
+     char decoded_url[MAX_URL_SIZE];
+     url_decode(decoded_url, request.url);
+
+     char path[MAX_URL_SIZE + 2];
+     snprintf(path, sizeof(path), ".%s", decoded_url);
+
+     FILE *fp = fopen(path, "rb");
+     if(fp == NULL){
+        send_404(c);
+        return;
+     }
+
+     fseek(fp, 0, SEEK_END);
+     long f_size = ftell(fp);
+     fseek(fp, 0, SEEK_SET);
+     char *content = malloc(f_size);
+     if (content) {
+         fread(content, 1, f_size, fp);
+         fclose(fp);
+
+         char header[512];
+         sprintf(header, "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: %ld\r\n\r\n", f_size);
+         send(c, header, strlen(header), 0);
+         send(c, content, f_size, 0);
+         free(content);
+     } else {
+         fclose(fp);
+         send_404(c);
+     }
+  } else { 
     send_404(c);
   }
 }
@@ -269,9 +394,8 @@ void cli_conn(int c){
 /*returns 0 on error or retuyrn the new client's network*/
 int cli_accept(int s) { 
   int c;
-  socklen_t addrlen;
   struct sockaddr_in cli; 
-  addrlen = 0;
+  socklen_t addrlen = sizeof(cli);
   memset(&cli, 0, sizeof(cli));
    
   /* takes three param. the socket descriptor, the client, the size of address*/
@@ -299,6 +423,8 @@ int main(int argc, char *argv[]) {
     return -1;
   }
   printf("(httpd) Listening on %s:%s\n", LISTENADDR, port);
+  /* clean child processes */
+  signal(SIGCHLD, SIG_IGN);
   while (1) {
     c = cli_accept(s);
     if(!c) {
@@ -309,17 +435,20 @@ int main(int argc, char *argv[]) {
 
 
     /* 
-     * creates a separate process for each client that connect/
-     * for the main procceses process: return the new process id
-     * for the new process: return 0*
-     * */
-    
-    /* the if handle t he child process and the else handle the parent process  */
-    /* that means if the first block is ture execute cli_conn and the child 
+     * creates a separate process for each client that connect
+     *  for the main procceses process: return the new process id
+     *  for the new process: return 0*
+     * The if handle the child process and the else handle the parent process.
+     * That means if the first block is ture execute cli_conn and the child 
      * handles the communication with the client (read , write etc.. )  */
     
     if(!fork()){
+      //the child closes listen socket, because he received a new connection request.
+      close(s);
       cli_conn(c); /*server id, client id*/
+      //close and kill the child
+      close(c);
+      exit(0);
     } else {
       close(c);
       continue; // go for the next listen
