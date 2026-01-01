@@ -50,7 +50,7 @@ void *vector_get(Vector *v, size_t i) {
 void v_destroy(Vector *v, void(*destroy_elem)(void *)){
 
     if(destroy_elem) {
-        for(int i = 0; i<v->size;i++){
+        for(size_t i = 0; i<v->size;i++){
             if(v->items[i]) destroy_elem(v->items[i]);
         }
     }
