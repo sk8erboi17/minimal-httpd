@@ -1,38 +1,37 @@
+# Minimal HTTP Server
 
-# **blogc**
+This is a simple **HTTP server**. It's a minimal implementation designed to serve a single web page.
 
-A lightweight, multi-process HTTP server implementation in C. It serves static HTML files, handles basic routing, and performs simple dynamic content injection.
 
-## **Features**
+### How It Works
 
-* **Multi-process Concurrency:** Uses fork() to handle multiple client connections simultaneously.
-* **Routing Logic:**
-  * **Root (/):** Serves index.html.
-  * **Blog Posts (/posts/filename.html):** Serves specific HTML files located in the posts/ directory.
-  * **404 Handling:** Returns a  404 response for missing files or directory traversal attempts (..).
-* **Dynamic Injection:** Automatically scans the posts/ directory and injects a list of links into index.html by replacing the {{BLOG\_POSTS\_PLACEHOLDER}} tag.
+The server operates on a fundamental **request-response model**:
+1. **Listening**  
+   The server binds to a specific network address and port, entering a listening state to await incoming connections from clients (like a web browser).
+2. **Accepting Connections**  
+   When a client attempts to connect, the server accepts the connection and creates a new socket dedicated to communication with that specific client.
+3. **Request Handling**  
+   The server reads the HTTP request sent by the client. This request is a text-based message containing a method (e.g., `GET`), a URL (`/`), and headers.
+4. **Parsing**  
+   The program's core logic analyzes the raw request to extract its components, such as the requested URL and method.
+5. **Responding**  
+   Based on the parsed request:
+   - If the request is a **GET** for the root URL (`/`), the server searches for a file named `index.html`.  
+     If the file is found, the server constructs an HTTP response with a **200 OK** status code, includes the content of `index.html`, and sends it back to the client.
+   - For any other request, the server sends a **404 Not Found** response, indicating that the requested resource could not be found.
+6. **Concurrency**  
+   To handle multiple clients simultaneously, the server uses **process forking**. For each new connection, a new  child process is created to handle that client's request.  
 
-## **Prerequisites**
+# Build & Run
 
-To run correctly, the server requires the following directory structure in the same location as the executable:
+To compile the server:
 
-```
-├── httpd               \# The compiled executable
-├── index.html          \# Main entry file (must contain {{BLOG\_POSTS\_PLACEHOLDER}})
-└── posts/              \# Directory containing .html files for blog posts
-    ├── post1.html
-    └── post2.html
-```
-## **Build & Run**
-
-### **1\. Compile**
-
-You can compile the server using:
+```bash
 make all
-### **2\. Start the Server**
+```
 
-Run the executable providing the desired port number as an argument:
+To start the server (replace <server_port> with the desired port, e.g., 8080):
+```bash
+./httpd <server_port>
+```
 
-./httpd 8080
-
-The server will bind to 127.0.0.1 on port 8080\.
