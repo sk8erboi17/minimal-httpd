@@ -1,6 +1,6 @@
 TARGET = httpd
 
-SRC_FILES = httpd.c 
+SRCS = httpd.c vector/vector.c utils/memory.c
 
 CC = gcc
 CFLAGS = -Wall -Wextra -std=c99
@@ -9,7 +9,7 @@ CFLAGS = -Wall -Wextra -std=c99
 
 all: $(TARGET)
 
-$(TARGET): $(SRC_FILES)
+$(TARGET): $(SRCS)
 	$(CC) $(CFLAGS) -o $@ $^
 
 clean:
