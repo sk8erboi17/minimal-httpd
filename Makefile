@@ -1,6 +1,6 @@
 TARGET = httpd
 
-SRCS = httpd.c vector/vector.c utils/memory.c
+SRCS = httpd.c vector/vector.c utils/memory.c strutils/strutils.c
 
 CC = gcc
 CFLAGS = -Wall -Wextra -std=c99
